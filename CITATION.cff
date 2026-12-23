@@ -1,20 +1,31 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "tvoc-gpo-kalman: GPO-Tuned Kalman Filtering for Indoor TVOC Signal Enhancement"
-version: v1.0.1
-date-released: 2026-07-27
+title: "tvoc-gpo-kalman: automated Kalman gain selection by Gaussian Process Optimization for indoor TVOC monitoring"
+version: "2.0.0"
+date-released: 2026-12-23
 authors:
   - family-names: Siddique
     given-names: Md Abubakar
     affiliation: "Department of Aerospace and Mechanical Engineering, The University of Texas at El Paso"
     orcid: "https://orcid.org/0000-0003-4157-9816"
 repository-code: "https://github.com/MdAbubakar51/tvoc-gpo-kalman"
-doi: 10.5281/zenodo.21590031
+doi: 10.5281/zenodo.21590029
 license: MIT
 keywords:
   - Kalman filter
   - Gaussian process optimization
   - TVOC
   - indoor air quality
+  - low-cost sensors
   - edge computing
-  - anomaly detection
+references:
+  - type: data
+    title: "Longitudinal Indoor Air Quality Dataset Collected Using a Low-Cost Multi-Sensor IoT Monitoring Platform"
+    authors:
+      - family-names: Siddique
+        given-names: Md Abubakar
+    year: 2026
+    publisher:
+      name: Mendeley Data
+    version: "2"
+    doi: 10.17632/b5jvs7kykn.2

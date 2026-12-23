@@ -1,0 +1,9 @@
+# Raspberry Pi 5 (Raspberry Pi OS Bookworm), Python 3.11+
+# Install in a virtual environment: pip install -r requirements-edge.txt
+adafruit-blinka>=8.25                  # board, busio (I2C)
+adafruit-circuitpython-sgp30>=3.0      # SGP30 TVOC/eCO2 sensor
+adafruit-circuitpython-bme680>=3.7     # BME688 temperature and humidity (logged covariates)
+dash>=2.14
+plotly>=5.18
+pandas>=2.0
+numpy>=1.24

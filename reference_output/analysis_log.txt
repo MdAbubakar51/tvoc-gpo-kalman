@@ -1,0 +1,665 @@
+Setup complete
+  Data    : data/TVOC_Filtering_Subset.csv
+  Outputs : outputs/
+  Seed    : 42
+Saturation threshold sensitivity analysis:
+  Threshold 10,000 ppb:   453 rows affected (0.168%)
+  Threshold 30,000 ppb:   272 rows affected (0.101%)
+  Threshold 60,000 ppb:   184 rows affected (0.068%)
+  Using threshold = 60,000 ppb (true firmware ceiling)
+  184 values at exactly 60,000 ppb are forward-filled.
+  Values 10,001-59,999 ppb are retained as valid readings.
+
+Rows              : 269,010
+Firmware ceiling  : 184 rows forward-filled (TVOC = 60,000 ppb)
+Date range        : 2026-06-26 to 2026-07-12
+Duration          : 15.57 days elapsed (269,010 samples x 5 s)
+TVOC  mean=410.6 ppb  std=1484.7  range=[0, 59547]
+eCO2  mean=529.8 ppm  std=682.0
+Temp  mean=24.8 C    std=1.79
+RH    mean=43.6 %   std=6.51
+
+Train/holdout split:
+  Training   (Days 1-3): 51,025 samples (3.0 days)
+  Held-out   (Days 4-16): 217,985 samples (12.6 days)
+Daily TVOC Statistics:
+   Day       N     Mean      Std      P95    eCO2   Temp     RH
+  ------------------------------------------------------------
+     1  17,280     92.4    159.8    197.0   411.3   28.7   31.9
+     2  16,903    216.4    320.6    879.0   522.9   28.8   31.7
+     3  16,842    704.9    557.3   2099.0   424.0   27.2   37.4
+     4  17,280    385.3    866.0   1082.0   548.3   24.9   47.6
+     5  17,280    440.6   2371.2   1614.0   509.7   24.2   47.0
+     6  17,280    452.5    529.3   1672.0   479.4   24.1   42.3
+     7  17,279    429.4    460.0   1301.2   572.9   23.9   47.0
+     8  17,280    796.9   4900.9    845.2   613.2   24.0   43.4
+     9  17,280    288.2    141.0    620.0   570.3   23.9   47.0
+    10  17,280    726.1   1256.4   2690.1   614.5   23.9   50.1
+    11  17,279    411.4    490.7   1646.0   521.2   23.9   45.5
+    12  17,280    371.3    246.9    957.0   600.8   24.0   43.0
+    13  17,280    513.2    623.9   1972.0   595.5   23.8   43.3
+    14  17,280    331.7    320.4   1063.0   539.8   23.9   46.0
+    15  17,279    144.0     55.3    225.0   440.8   23.8   46.6
+    16  10,628    180.5     33.7    249.0   497.0   23.9   50.9
+
+Autocorrelation (native 5s rate):
+  Lag-1 (5s)  ACF = 0.9435  (near 1.0 — supports random-walk model)
+  Lag-12 (60s) ACF = 0.7948
+EDA complete
+Filter functions defined.
+  Note: kalman_rw = exp_smooth at steady state (alpha=K_ss)
+Running GPO on training segment (Days 1-3)...
+  Robust objective: Winsorized at 10,000 ppb, native 5-s cadence (subsample factor 1)
+  K* will be applied to the full uncapped (60k ceiling) signal
+
+  Q* = 0.04764   R* = 31.0117   R*/Q* = 651.0   obj* = 0.28581
+
+GPO complete (training segment):
+  Q*     = 0.04764
+  R*     = 31.0117
+  R*/Q*  = 651.0  ← optimal ratio
+  obj*   = 0.28581
+  K_ss   = 0.0384  (steady-state gain = optimal smoothing coefficient)
+  P0     = R* = 31.0117  (initialization at measurement noise level)
+
+IDENTIFIABILITY:
+  Only Q*/R* = 651.0 is identified, not Q and R separately.
+  Any (c*Q*, c*R*) gives identical K_ss = 0.0384 for c > 0.
+
+ROBUST OBJECTIVE DESIGN SUMMARY:
+  GPO objective: Winsorized at 10,000 ppb, native 5-s cadence
+  Rationale    : Extreme spikes (up to 60k ppb) inflate the roughness term
+                 without Winsorization, biasing GPO toward near-zero gain.
+  K* application: Full 60k-ceiling signal (all downstream analysis)
+Applying filters to full dataset...
+  AR(1) least-squares fit: phi=0.9980, mu=337.7 ppb
+All filters applied.
+  Main performance metrics will be reported on held-out period only
+  Metrics reported on HELD-OUT period (Days 4-16) only
+  Method                        SNR    NR%    R_tr     r(T)     p(T)   r(RH)    p(RH)   n_eff  Env?
+  --------------------------------------------------------------------------------------------------
+  Moving Avg                  27.88   96.0  0.9477  +0.0005   0.9167 +0.0002   0.9759  37,542  OK
+  Exp. Smooth                 23.18   93.1  0.9463  -0.0004   0.9346 +0.0009   0.8607  34,342  OK
+  Kalman (Heuristic)          12.80   77.1  0.9128  -0.0003   0.9326 +0.0004   0.9228  63,556  OK
+  Kalman AR(1)                25.53   94.7  0.9472  +0.0040   0.4850 +0.0006   0.9198  30,543  OK
+  Adaptive Kalman             46.20   99.5  0.3309  +0.0502   0.0000 -0.0151   0.2122   6,797  ARTIFACT
+  Kalman GPO                  25.10   94.4  0.9472  -0.0004   0.9404 +0.0011   0.8422  30,819  OK
+
+  Effective n used for p-values (autocorrelation-corrected)
+  OK = non-significant linear correlation with covariates (p >= 0.05)
+  ARTIFACT = significant residual environmental structure (p < 0.05)
+  NOTE: Non-significant r does not exclude slow bias absorption.
+  Method                       r(eCO2)       p-value  Note
+  -----------------------------------------------------------------
+  Moving Avg                   +0.4136      0.00e+00  (auxiliary check)
+  Exp. Smooth                  +0.3540      0.00e+00  (auxiliary check)
+  Kalman (Heuristic)           +0.3876      0.00e+00  (auxiliary check)
+  Kalman AR(1)                 +0.3399      0.00e+00  (auxiliary check)
+  Adaptive Kalman              +0.1057      0.00e+00  (auxiliary check)
+  Kalman GPO                   +0.3398      0.00e+00  (auxiliary check)
+
+  eCO2 is algorithmically derived from the same SGP30 sensor.
+  Not an independent reference. Used for auxiliary consistency only.
+Running 10-fold CV at native 5s rate (GPO re-optimized, tuned at 5 s)...
+
+  Fold  1: Q*=0.0002 R*=19.415 ES_a=0.01 MA_w=120 AR1_phi=0.965 | MA:0.6438 ES:3.5387 Heur:0.5428 AR1:101.8721 Adap:99.2609 GPO:13.2714
+  Fold  2: Q*=0.0160 R*=10.398 ES_a=0.04 MA_w=120 AR1_phi=0.998 | MA:0.2960 ES:0.3486 Heur:0.5760 AR1:0.3089 Adap:0.2865 GPO:0.3611
+  Fold  3: Q*=0.4238 R*=5355.667 ES_a=0.01 MA_w=120 AR1_phi=0.998 | MA:0.1364 ES:0.0853 Heur:0.3223 AR1:0.0326 Adap:0.0549 GPO:0.0802
+  Fold  4: Q*=0.2454 R*=2453.751 ES_a=0.01 MA_w=120 AR1_phi=0.871 | MA:0.1697 ES:0.3328 Heur:0.3433 AR1:0.8583 Adap:0.8494 GPO:0.3339
+  Fold  5: Q*=45.1856 R*=7579.480 ES_a=0.04 MA_w=120 AR1_phi=0.943 | MA:0.3431 ES:0.5769 Heur:0.5067 AR1:15.2695 Adap:81284.2690 GPO:0.5041
+  Fold  6: Q*=45.1856 R*=7579.480 ES_a=0.04 MA_w=120 AR1_phi=0.943 | MA:0.3462 ES:0.8104 Heur:0.5052 AR1:24.8100 Adap:3.7395 GPO:0.5527
+  Fold  7: Q*=0.0070 R*=1.169 ES_a=0.04 MA_w=120 AR1_phi=0.945 | MA:0.0804 ES:0.1358 Heur:0.3469 AR1:0.0985 Adap:0.1298 GPO:0.2184
+  Fold  8: Q*=0.0092 R*=1.867 ES_a=0.04 MA_w=120 AR1_phi=0.942 | MA:0.3239 ES:0.6630 Heur:0.5107 AR1:16.1190 Adap:39.7171 GPO:0.5287
+  Fold  9: Q*=0.0092 R*=1.867 ES_a=0.04 MA_w=120 AR1_phi=0.943 | MA:0.2820 ES:0.5868 Heur:0.4942 AR1:24.0403 Adap:30.2299 GPO:0.4937
+  Fold 10: Q*=0.0092 R*=1.867 ES_a=0.04 MA_w=120 AR1_phi=0.943 | MA:0.1475 ES:0.2582 Heur:0.4298 AR1:99.4308 Adap:2.5343 GPO:0.3222
+
+CV complete.
+Block Bootstrap 95% CI — Balanced Objective (lower = better):
+  MA          : 0.2769  [0.2107, 0.3243] ← non-causal
+  ES          : 0.7337  [0.3334, 1.0420]
+  KF_heur     : 0.4578  [0.4097, 0.4770]
+  KF_ar1      : 28.2840  [4.8580, 34.4876]
+  KF_adap     : 8146.1071  [11.5703, 24393.3027]
+  KF_gpo      : 1.6666  [0.3113, 2.9500]
+
+Wilcoxon Signed-Rank Tests (GPO vs baselines):
+  Comparison               W     p_raw    p_Holm  Sig
+  -------------------------------------------------------
+  GPO vs MA           :     1    0.0039    0.0195  *
+  GPO vs ES           :    24    0.7695    0.8633  ns
+  GPO vs KF_heur      :    19    0.4316    0.8633  ns
+  GPO vs KF_ar1       :     6    0.0273    0.1094  ns
+  GPO vs KF_adap      :     6    0.0273    0.1094  ns
+
+  Holm correction applied for 5 comparisons.
+  * = significant after correction  |  ns = not significant
+Ljung-Box whiteness test of the filter residuals (lags=40, 5-s data, full record):
+  Method                     Q-stat     p-value  Note
+  --------------------------------------------------------------
+  GPO Kalman                494,562      0.0000  higher Q
+  Heuristic KF              139,898      0.0000  lowest Q
+  AR(1) Kalman              512,748      0.0000  higher Q
+  Adaptive KF             6,371,704      0.0000  higher Q
+
+  All variants fail LB (p≈0) — expected for scalar random-walk
+  applied to multi-source TVOC dynamics (model underspecification).
+===================================================================================================================
+FINAL RESULTS TABLE (held-out period, Days 4-16)
+===================================================================================================================
+  Method                        SNR    NR%    R_tr     r(T)     p(T)   r(RH)    p(RH)   CV_Obj     95% CI (block)
+  ---------------------------------------------------------------------------------------------------------------
+  Moving Avg                    27.88   96.0  0.9477  +0.0005   0.9167 +0.0002   0.9759   0.2769 [0.2107,0.3243] (non-causal)
+  Exp. Smooth                   23.18   93.1  0.9463  -0.0004   0.9346 +0.0009   0.8607   0.7337 [0.3334,1.0420]
+  Kalman (Heuristic)            12.80   77.1  0.9128  -0.0003   0.9326 +0.0004   0.9228   0.4578 [0.4097,0.4770]
+  Kalman AR(1)                  25.53   94.7  0.9472  +0.0040   0.4850 +0.0006   0.9198  28.2840 [4.8580,34.4876]
+  Adaptive Kalman               46.20   99.5  0.3309  +0.0502   0.0000 -0.0151   0.2122 8146.1071 [11.5703,24393.3027]
+  Kalman GPO                    25.10   94.4  0.9472  -0.0004   0.9404 +0.0011   0.8422   1.6666 [0.3113,2.9500]
+===================================================================================================================
+Dataset     : 269,010 obs  |  15.57 days elapsed  |  5-second sampling
+GPO         : Q* = 0.04764,  R* = 31.0117,  Q*/R* ratio = 651.0  (only the ratio is identified)
+K_ss        : 0.0384  (optimal steady-state gain = optimal smoothing alpha)
+Ceiling     : 184 rows forward-filled (TVOC = 60,000 ppb)
+Train/holdout: Days 1-3 (51,025 obs) / Days 4-16 (217,985 obs)
+
+Wilcoxon (Holm-corrected, balanced objective):
+  GPO vs MA          : W=1  p_raw=0.0039  p_Holm=0.0195  *
+  GPO vs ES          : W=24  p_raw=0.7695  p_Holm=0.8633  ns
+  GPO vs KF_heur     : W=19  p_raw=0.4316  p_Holm=0.8633  ns
+  GPO vs KF_ar1      : W=6  p_raw=0.0273  p_Holm=0.1094  ns
+  GPO vs KF_adap     : W=6  p_raw=0.0273  p_Holm=0.1094  ns
+
+Cross-validation means (dominated by fold 1; medians are printed in S25):
+  MA (non-causal): 0.2769  Heuristic (manual): 0.4578  GPO (automated): 1.6666
+  The moving average has the lowest CV objective; GPO provides automated gain selection.
+Largest temperature step: 29 Jun 2026 11:39  (29.3 -> 25.1 degC)
+Fig. 2 saved
+Fig. 3 saved
+Fig. 5 saved
+Fig. 6 saved
+Fig. 7 saved
+Candidate-excursion detection (k=3.0, 10-hour centered window):
+  Rolling sigma (offline/centered): 23.88 ppb
+  Rolling sigma (causal/trailing):  25.62 ppb
+  Flagged samples : 3,574 / 269,010 (1.33%)
+  Expected (Gaussian 3σ): 0.27%
+  Ratio: 4.9× — heavy-tailed residuals
+  Interpretation: k=3.0 is a heuristic criterion, not a calibrated probability bound.
+
+Candidate excursion clustering:
+  Total candidate excursions        : 777
+  Transient spikes   (<=30s)        : 672  (86.5%)
+  Sustained episodes (30-300s)      : 96  (12.4%)
+  Long events        (>300s)        : 9
+  During clock hours 08:00-17:59     : 543  (69.9%)
+  Mean excursions per day           : 49
+
+  NOTE: Without activity logs or reference instrument,
+  these cannot be confirmed as genuine TVOC emission events.
+  The 69.9% association with clock hours 08:00-17:59 is consistent with
+  daytime emissions but does not establish causation.
+
+Top 5 candidate excursions by peak innovation:
+    Day   Dur(s)   Peak Inn.   Peak Raw
+  Day  8        65      51028.1     55015.0
+  Day  5        10      50071.0     57072.0
+  Day  5        10      44394.5     52192.0
+  Day 10        75      42519.8     51948.0
+  Day  5        10      41793.0     48009.0
+Fig. 9 saved
+======================================================================
+S20. 1-D alpha search vs GPO, identical objective
+======================================================================
+
+Objective: balanced, Winsorised at 10,000 ppb, 5 s cadence, Days 1-3
+  Grid   : 200 log-spaced alphas in [0.001, 0.99]   (8.2 s)
+  alpha* (grid)    = 0.0381   objective = 0.28583
+  alpha* (refined) = 0.0387   objective = 0.28581   (6 extra evaluations, 0.2 s)
+  GPO  K_ss        = 0.0384   objective = 0.28581   (60 evaluations)
+  |alpha*-K_ss|/K_ss = 0.7%
+  Time constant: alpha* -> 126.7 s ,  K_ss -> 127.6 s  (at 5 s sampling)
+
+INTERPRETATION:
+  1. On the same objective and data, the 1-D search and GPO select (almost) the
+     same gain, as expected from the ES <-> steady-state-KF equivalence.
+  2. The 1-D search is therefore sufficient to obtain the smoothing gain. What it
+     does not provide is a separate (Q, R): only the ratio is identified by this
+     objective, so R* and sigma_post = sqrt(K_ss R*) depend on the covariance scale
+     chosen (here 1.09 ppb); see S24.
+  3. Test performance and tuning cost are compared in S23.
+
+Fig. S1 saved.
+
+======================================================================
+S21. Trailing-window candidate-excursion detection
+======================================================================
+
+Detection-rule parameters:
+  Threshold multiplier  k = 3.0
+  Window size             = 7,200 samples  (10 hours)
+  Merge gap               = 0 sample(s)
+
+                                            Centered    Trailing
+  --------------------------------------------------------------
+  Median rolling σ (ppb)                         23.88       25.62
+  σ difference (trailing vs centered)                        +7.3%
+  Flagged samples                                3,574       9,574
+  Candidate excursion events                       777       1,735
+  Events also in other window (overlap)            565         345
+  Overlap %                                      72.7%       19.9%
+
+INTERPRETATION:
+  Centered window   σ = 23.88 ppb  → 777 events
+  Trailing window   σ = 25.62 ppb  → 1,735 events
+  σ difference: +7.3%  — the noise-scale estimates are close, but the EVENT sets are not (see counts above).
+  Event-level overlap: 565/777 = 72.7% of centered events detected by trailing window.
+
+Consistency check (S18 vs S21, same data and rule):
+  flagged samples : S18 = 3,574   S21 = 3,574   MATCH
+  events          : S18 = 777   S21 = 777   MATCH
+
+Events detected by both rules
+  centered events                    : 777
+  trailing events                    : 1,735
+  centered events also found trailing: 565  (72.7%)
+  trailing events also found centered: 345  (19.9%)
+  centered-only / trailing-only      : 212 / 1,390
+  Flagged-sample overlap (Jaccard)   : 0.249
+
+======================================================================
+S22. Sampling-interval consistency
+======================================================================
+                                                Q*        R*    K_ss   tau (s)  held-out J
+  Tuned at 50 s, evaluated at 50 s          53.557    535.57  0.2702     158.8      0.2259
+  Tuned at 50 s, DEPLOYED at 5 s            53.557    535.57  0.2702      15.9      0.3876
+  Tuned at 5 s, deployed at 5 s             0.0476     31.01  0.0384     127.6      0.1941
+
+  Smoothing time constant changes by x10.0 when the 50-s-tuned (Q*,R*) is applied at 5 s.
+  Held-out objective (5 s): 0.3876 (tuned at 50 s) -> 0.1941 (tuned at 5 s), 49.9% lower.
+  Tuning (Days 1-3) and testing (Days 4-16 + 10-fold CV) use separate periods and the
+  same 5-s interval as deployment.
+
+======================================================================
+S23. Test performance and tuning cost
+======================================================================
+  GPO re-run (same seed) reproduces Q* : True
+
+  Method                                    J    rough    fidel
+  KF, GPO (5-s tuned)                 0.19407  0.00309  0.38505
+  ES, alpha*=0.0387 (1-D, 5-s)        0.19436  0.00313  0.38560
+  ES, alpha*=0.0381 (grid)            0.19366  0.00304  0.38428
+  ES, alpha=K_ss(50-s)=0.2702         0.38757  0.08770  0.68743
+  ES, alpha=0.05 (default)            0.20748  0.00481  0.41015
+  Moving average, w=60                0.19968  0.00163  0.39774
+
+  Per-day J(GPO) - J(ES alpha*): median -0.00007, range [-0.00115, +0.00318], 7/13 days GPO lower
+
+  Tuning cost (same machine, Days 1-3, 51,025 samples):
+    GPO          :  60 objective evaluations,   19.2 s wall-clock
+    1-D grid     : 200 objective evaluations,    8.2 s wall-clock
+    1-D refined  : 206 objective evaluations,    8.5 s wall-clock (grid + bounded refinement)
+  (An objective evaluation costs about the same for both: one pass of the recursion.)
+
+INTERPRETATION: test performance of GPO and the 1-D search is practically
+  identical; the 1-D search needs one parameter, whereas GPO needs two and returns a
+  (Q,R) pair of which only the ratio is identified. The advantage of GPO is therefore
+  convenience and extensibility, not accuracy.
+
+======================================================================
+S24. Covariance-scale dependence of sqrt(K_ss * R)
+======================================================================
+  Reference (Q*,R*) = (0.04764, 31.0117), K_ss = 0.0384
+   scale c       Q=cQ*       R=cR*     K_ss  sqrt(K_ss R)  max|dx| vs ref
+      0.01     0.00048      0.3101   0.0384         0.109        9.09e-13
+      0.10     0.00476      3.1012   0.0384         0.345        3.64e-12
+      1.00     0.04764     31.0117   0.0384         1.092        0.00e+00
+     10.00     0.47639    310.1169   0.0384         3.452        1.82e-12
+    100.00     4.76394   3101.1689   0.0384        10.917        9.09e-12
+
+  -> K_ss and the filtered output are unchanged; sqrt(K_ss R) scales with sqrt(c).
+     It is a model-scale quantity, NOT an empirical uncertainty of the TVOC estimate.
+
+  Empirical residual std (held-out)        : 770.98 ppb
+  Robust (MAD-based) residual std          : 10.51 ppb
+  Median centered rolling sigma (detection): 23.88 ppb
+  Model value sqrt(K_ss R*)                : 1.09 ppb
+  The detection rule uses the EMPIRICAL rolling sigma, not sqrt(K_ss R*).
+
+  Parameters to put in the edge-deployment script (5-s cadence):
+    Q_OPT = 0.0476394
+    R_OPT = 31.0117
+    P0    = R_OPT
+
+======================================================================
+S25. Fold-level paired differences
+======================================================================
+  Fold  n_train   n_val     J_MA    J_GPO    GPO-MA
+     1   24,460  24,455   0.6438  13.2714  +12.6276
+     2   48,915  24,455   0.2960   0.3611   +0.0652
+     3   73,370  24,455   0.1364   0.0802   -0.0563
+     4   97,825  24,455   0.1697   0.3339   +0.1641
+     5  122,280  24,455   0.3431   0.5041   +0.1611
+     6  146,735  24,455   0.3462   0.5527   +0.2064
+     7  171,190  24,455   0.0804   0.2184   +0.1380
+     8  195,645  24,455   0.3239   0.5287   +0.2049
+     9  220,100  24,455   0.2820   0.4937   +0.2117
+    10  244,555  24,455   0.1475   0.3222   +0.1747
+
+  mean diff +1.3897, median +0.1694, HL estimate +0.1722, range [-0.0563, +12.6276]
+  exact Wilcoxon: W = 1, two-sided p = 0.00391  (smallest attainable for n=10: 0.00195)
+  sign test p = 0.02148;   sign-flip permutation (mean) p = 0.00391
+  moving-block bootstrap (block 3) 95% CI of mean diff: [+0.0968, +2.6124]
+  lag-1 autocorrelation of the fold differences: -0.32  (n = 10, very imprecise)
+
+INDEPENDENCE: validation windows of TimeSeriesSplit are disjoint, but the TRAINING
+  sets are nested (expanding) and adjacent windows are serially correlated, so fold scores
+  are not independent. The Wilcoxon / permutation p-values are therefore descriptive; the
+  consistent sign in all folds and the block-bootstrap interval are the evidence relied on.
+  saved Table3_fold_level_differences.csv
+  Median CV objective: MA 0.2890, ES 0.4628, KF_heur 0.4997, KF_ar1 15.6943, KF_adap 3.1369, KF_gpo 0.4274   (fold 1 dominates the means)
+
+======================================================================
+S26. Forward-fill transparency
+======================================================================
+  Readings at the 60,000-ppb firmware ceiling : 184 (0.068% of 269,010)
+  Number of ceiling runs / longest run        : 37 / 42 samples
+  First sample at ceiling (would stay NaN)    : False
+  Method: single forward fill (carry the last valid earlier reading), done ONCE on the
+          full record BEFORE any train/test or fold split. No interpolation is used,
+          so no future reading ever enters a filled value (causal).
+  Timestamp gaps != 5 s                       : 124 (max gap 3423 s)
+  Ceiling readings per day-group: D5:32, D8:151, D10:1
+
+  Where do filled values sit relative to the evaluation splits?
+    train (Days 1-3) : 0   holdout : 184
+    10-fold validation windows (n filled, run crosses boundary): F1:0, F2:0, F3:32, F4:151, F5:0, F6:0, F7:1, F8:0, F9:0, F10:0
+    (* = a filled run starts in the previous fold; its value is carried causally forward)
+
+  Sensitivity: held-out J with forward fill = 0.19407; with (non-causal) linear interpolation = 0.19924 (+2.66%)
+
+======================================================================
+S27. Duration facts and Table 1
+======================================================================
+  First / last timestamp : 26 Jun 2026 23:14:54  /  12 Jul 2026 14:00:30
+  Samples x 5 s          : 269,010 x 5 s = 15.57 days
+  Calendar dates touched : 17;   24-h day-groups (D1..D16), D1 starts 23:14
+  Summary                : "The deployment lasted 15.6 days (269,010 samples at 5 s), spanning 17 calendar dates and analysed as 16 consecutive 24-h day-groups."
+  Number format: comma = thousands separator, dot = decimal point.
+
+Day        Start      N TVOC mean (ppb) TVOC filtered mean (ppb) TVOC SD (ppb) TVOC P95 (ppb) eCO2 mean (ppm) T mean (C) RH mean (%)
+ D1 26 Jun 23:14 17,280            92.4                     92.3         159.8          197.0           411.3       28.7        31.9
+ D2 27 Jun 23:14 16,903           216.4                    216.5         320.6          879.0           522.9       28.8        31.7
+ D3 28 Jun 23:51 16,842           704.9                    704.6         557.3        2,099.0           424.0       27.2        37.4
+ D4 29 Jun 23:14 17,280           385.3                    385.6         866.0        1,082.0           548.3       24.9        47.6
+ D5 30 Jun 23:14 17,280           440.6                    440.5       2,371.2        1,614.0           509.7       24.2        47.0
+ D6 01 Jul 23:14 17,280           452.5                    452.4         529.3        1,672.0           479.4       24.1        42.3
+ D7 02 Jul 23:14 17,279           429.4                    429.3         460.0        1,301.2           572.9       23.9        47.0
+ D8 03 Jul 23:14 17,280           796.9                    796.5       4,900.9          845.2           613.2       24.0        43.4
+ D9 04 Jul 23:14 17,280           288.2                    288.6         141.0          620.0           570.3       23.9        47.0
+D10 05 Jul 23:14 17,280           726.1                    725.9       1,256.4        2,690.1           614.5       23.9        50.1
+D11 06 Jul 23:14 17,279           411.4                    411.8         490.7        1,646.0           521.2       23.9        45.5
+D12 07 Jul 23:14 17,280           371.3                    371.2         246.9          957.0           600.8       24.0        43.0
+D13 08 Jul 23:14 17,280           513.2                    513.3         623.9        1,972.0           595.5       23.8        43.3
+D14 09 Jul 23:14 17,280           331.7                    331.7         320.4        1,063.0           539.8       23.9        46.0
+D15 10 Jul 23:14 17,279           144.0                    143.9          55.3          225.0           440.8       23.8        46.6
+D16 11 Jul 23:14 10,628           180.5                    180.6          33.7          249.0           497.0       23.9        50.9
+
+  Overall TVOC mean (ppb): 410.6   (after forward-filling ceiling readings)
+
+======================================================================
+S28. Samples per day and weekend analysis
+======================================================================
+  A full 24-h day holds 17,280 samples. Day-group sizes: D1:17,280, D2:16,903, D3:16,842, D4:17,280, D5:17,280, D6:17,280, D7:17,279, D8:17,280, D9:17,280, D10:17,280, D11:17,279, D12:17,280, D13:17,280, D14:17,280, D15:17,279, D16:10,628
+
+  date         dow       N   median     mean       SD    resSD      P95
+  2026-06-26    Fr     542     72.0    142.5    167.3   104.76    429.9  (partial)
+  2026-06-27    Sa  17,279     70.0     90.5    156.8   116.79    167.0  weekend
+  2026-06-28    Su  16,466    111.0    235.9    375.0    81.11    980.8  weekend
+  2026-06-29    Mo  17,280    542.0    677.1    537.3    27.42   2004.0
+  2026-06-30    Tu  17,279    200.0    380.2    867.7   335.15   1082.0
+  2026-07-01    We  17,280     44.0    443.1   2370.8  1620.94   1614.0
+  2026-07-02    Th  17,280    199.0    455.5    527.6    43.61   1672.0
+  2026-07-03    Fr  17,280    238.0    430.7    459.4   110.27   1301.1
+  2026-07-04    Sa  17,279    168.0    800.7   4900.7  2051.01    845.4  weekend
+  2026-07-05    Su  17,280    254.0    283.9    139.9    16.03    620.0  weekend
+  2026-07-06    Mo  17,280    294.0    723.1   1257.7   729.40   2690.1
+  2026-07-07    Tu  17,280    197.0    411.0    490.8    38.28   1646.0
+  2026-07-08    We  17,279    279.0    373.0    245.4    28.64    957.0
+  2026-07-09    Th  17,280    216.0    511.1    625.1    53.55   1972.0
+  2026-07-10    Fr  17,280    219.0    330.9    321.0    31.42   1063.0
+  2026-07-11    Sa  17,279    142.0    147.0     54.3     8.77    225.0  weekend
+  2026-07-12    Su  10,087    172.0    180.8     34.5     8.99    250.0  weekend  (partial)
+
+  Full days: 5 weekend vs 10 weekday
+  Residual SD     weekend median 81.11 vs weekday 48.58  (Mann-Whitney p = 0.859)
+  TVOC median     weekend median 142.0 vs weekday 217.5  (Mann-Whitney p = 0.099)
+    2026-06-27: residual SD 116.79 -> rank 11 of 15 (1 = quietest)
+    2026-06-28: residual SD 81.11 -> rank 9 of 15 (1 = quietest)
+    2026-07-04: residual SD 2051.01 -> rank 15 of 15 (1 = quietest)
+    2026-07-05: residual SD 16.03 -> rank 2 of 15 (1 = quietest)
+    2026-07-11: residual SD 8.77 -> rank 1 of 15 (1 = quietest)
+  With five weekend dates the comparison is descriptive.
+
+======================================================================
+S29. Sensor fault and gain recovery
+======================================================================
+  K_ss = 0.0384.  After a dropout the filter predicts only (P grows by Q per missed sample),
+  so the first gain after the gap is larger and returns to K_ss by the Riccati recursion.
+       gap  samples  K first  P_prior/R  steps to |K-Kss|<1%  time (s)
+      10 s        2   0.0413       0.04                   26       130
+     1 min       12   0.0552       0.06                   46       230
+    10 min      120   0.1832       0.22                   63       315
+       1 h      720   0.5340       1.15                   67       335
+       6 h     4320   0.8697       6.68                   67       335
+  For long gaps K_first -> 1: the filter re-anchors to the first valid reading (desired).
+
+  Stuck-sensor screening (identical consecutive raw readings, ceiling excluded):
+    runs >=   12 samples (   1.0 min): 35
+    runs >=   60 samples (   5.0 min): 1
+    runs >=  120 samples (  10.0 min): 0
+    runs >=  720 samples (  60.0 min): 0
+  A KF alone cannot see a stuck sensor (innovation -> 0, estimate -> stuck value); a run-length
+  rule on the raw readings (above) can serve as a supervisory check.
+
+======================================================================
+S30. Heuristic (Q,R) and adaptive-window sensitivity
+======================================================================
+  Trace implementation reproduces kalman_adaptive: max|diff| = 5.68e-14
+
+  (a) Heuristic KF is a FIXED-parameter filter in this study (Q, R never updated):
+             Q        R  lambda=Q/R     K_ss  held-out J
+          0.10     2.00      0.0500   0.2000     0.33989
+          1.00    20.00      0.0500   0.2000     0.33989
+          0.10    20.00      0.0050   0.0683     0.22788
+          1.00     2.00      0.5000   0.5000     0.53636
+         10.00     2.00      5.0000   0.8541     0.82802
+      Same ratio -> same gain (first two rows). Only the adaptive filter treats (Q0,R0) as an
+      initialisation, because its R is re-estimated online.
+
+  (b) Adaptive KF, window = number of past innovations in the R estimate (100 samples = 8.3 min):
+       window     min  held-out J  mean K_t  median K_t  min K_t  max K_t   mean R_t
+           30     2.5      0.5338    0.0196      0.0141   0.0000   0.7044  2564768.8
+          100     8.3      0.5257    0.0178      0.0171   0.0000   0.1939  2558844.7
+          300    25.0      0.5291    0.0166      0.0160   0.0000   0.0801  2586442.6
+         1000    83.3      0.5103    0.0124      0.0060   0.0000   0.0426  2532510.6
+      (GPO fixed-gain filter, K_ss = 0.0384, J = 0.1941 for comparison)
+
+  (c) Adaptive KF initial (Q0,R0), window = 100:
+      Q0=   0.1000 R0=    2.000  J =   0.5100   mean K_t = 0.0296
+      Q0=   0.0476 R0=   31.012  J =   0.5257   mean K_t = 0.0178
+      Q0=  10.0000 R0=   10.000  J =   0.5629   mean K_t = 0.4309
+      Q0=1000.0000 R0= 1000.000  J =   8.9190   mean K_t = 0.9292
+
+======================================================================
+S31. Divergence / singularity safeguards
+======================================================================
+  Safe version equals the plain filter on clean data: max|diff| = 0.00e+00
+  Full 269,010-sample run: K_t in [0.0384, 0.5004], P_prior in [1.240, 31.059], min(P+R) = 32.251 > 0
+  Scalar filter: the only "inversion" is 1/(P+R). Because R > 0 and P >= 0 this denominator is
+  bounded below by R, so it cannot be singular; (1-K)P keeps P >= 0 because 0 <= K < 1.
+  baseline (Q*, R*)                          plain finite: True   safe finite: True   {'skipped': 0, 'capped': 0, 'eps_floor': 0}
+  R = 1e-9 (near-zero measurement noise)     plain finite: True   safe finite: True   {'skipped': 0, 'capped': 0, 'eps_floor': 0}
+  Q = 0 (frozen state, K -> 0)               plain finite: True   safe finite: True   {'skipped': 0, 'capped': 0, 'eps_floor': 0}
+  R = 1e12, Q = 1e-12                        plain finite: True   safe finite: True   {'skipped': 0, 'capped': 0, 'eps_floor': 0}
+  Q = 1e12 (huge process noise)              plain finite: True   safe finite: True   {'skipped': 0, 'capped': 3000, 'eps_floor': 0}
+  single 1e9 spike                           plain finite: True   safe finite: True   {'skipped': 0, 'capped': 0, 'eps_floor': 0}
+  100 NaN readings                           plain finite: False  safe finite: True   {'skipped': 100, 'capped': 0, 'eps_floor': 0}
+  inf reading                                plain finite: False  safe finite: True   {'skipped': 1, 'capped': 0, 'eps_floor': 0}
+  constant input (stuck sensor)              plain finite: True   safe finite: True   {'skipped': 0, 'capped': 0, 'eps_floor': 0}
+  constant input, R = 1e-9                   plain finite: True   safe finite: True   {'skipped': 0, 'capped': 0, 'eps_floor': 0}
+  invalid R = 0 (rejected by guard)          plain finite: True   safe finite: False  need finite Q >= 0 and R > 0
+  saved TableS1_numerical_safeguards.csv
+
+======================================================================
+S32. Residual vs temperature / humidity: effect size, CI, equivalence
+======================================================================
+  residual vs T (5 s)            r = -0.0004  (Spearman -0.0098)  N = 217,985  N_eff = 30,820
+                                 95% CI [-0.0116, +0.0107]   TOST |rho| < 0.1: p = 2.57e-70   min. detectable |rho| (80% power) = 0.016
+  residual vs RH (5 s)           r = +0.0011  (Spearman +0.0499)  N = 217,985  N_eff = 30,820
+                                 95% CI [-0.0100, +0.0123]   TOST |rho| < 0.1: p = 3.2e-68   min. detectable |rho| (80% power) = 0.016
+  residual vs T (5-min means)    r = -0.0007  (Spearman -0.0172)  N = 3,633  N_eff = 2,228
+                                 95% CI [-0.0422, +0.0408]   TOST |rho| < 0.1: p = 1.3e-06   min. detectable |rho| (80% power) = 0.059
+  residual vs RH (5-min means)   r = +0.0022  (Spearman +0.0757)  N = 3,633  N_eff = 2,225
+                                 95% CI [-0.0394, +0.0437]   TOST |rho| < 0.1: p = 1.85e-06   min. detectable |rho| (80% power) = 0.059
+
+  Meaning: "near zero" = estimated |r| is small AND its CI lies inside +/-0.1 (equivalence).
+  It speaks only to ONE-STEP residuals; slow drift absorbed by the state is not tested here.
+
+======================================================================
+S33. Filter response above 4,000 ppb
+======================================================================
+                     n  mean_raw    mean_f  mean_abs_innov  pct_samples
+cat                                                                    
+[0, 500)        178629    189.31    190.24            8.69        81.95
+[500, 1000)      20059    697.12    706.10           47.78         9.20
+[1000, 2000)     14899   1348.79   1369.23           89.97         6.83
+[2000, 4000)      3296   2513.70   2767.86          401.50         1.51
+[4000, 10000)      668   5489.04   7143.83         2023.76         0.31
+[10000, 60001)     434  31086.52  25111.67        12319.11         0.20
+
+  Readings >= 4,000 ppb in held-out data: 1,102 (0.506% of samples)
+  Excursions with raw peak >= 4,000 ppb: 79
+  Filtered peak / raw peak: median 0.572, IQR [0.304, 0.876], max 1.655
+  Event length (samples): median 2, max 36
+  Theory: a spike lasting m samples is passed with ratio 1-(1-K_ss)^m (m=1: 0.038; m=12: 0.375; m=60: 0.905).
+  The filter is LINEAR: it is not saturated or insensitive above 4,000 ppb. What looks like
+  insensitivity in a raw-vs-filtered scatter is attenuation of very short spikes by the low gain.
+
+======================================================================
+S34. Ratio-only (1-D lambda) tuning per fold: supplementary
+======================================================================
+  fold    K 2-D  K ratio  K oracle    J 2-D  J ratio  J oracle     J MA train mean  val mean
+     1   0.0028   0.0030    0.2107  13.2714  12.3678    0.5414   0.6438       95.7     587.8
+     2   0.0384   0.0386    0.0042   0.3611   0.3619    0.1052   0.2960      341.7     292.3
+     3   0.0089   0.0087    0.0018   0.0802   0.0793    0.0493   0.1364      325.2     517.1
+     4   0.0100   0.0099    0.0311   0.3339   0.3346    0.2099   0.1697      373.2     839.2
+     5   0.0743   0.0743    0.1248   0.5041   0.5041    0.4983   0.3431      466.4     223.9
+     6   0.0743   0.0743    0.1627   0.5527   0.5526    0.5040   0.3462      426.0     603.2
+     7   0.0746   0.0743    0.0042   0.2184   0.2179    0.0339   0.0804      451.3     375.7
+     8   0.0679   0.0688    0.1248   0.5287   0.5277    0.5044   0.3239      441.9     539.8
+     9   0.0679   0.0688    0.1248   0.4937   0.4930    0.4825   0.2820      452.7     273.0
+    10   0.0679   0.0688    0.0234   0.3222   0.3236    0.2366   0.1475      434.8     169.3
+
+  Median J:  MA 0.2890 | 2-D GPO 0.4274 | ratio-only 0.4275 | oracle 0.3596
+  Mean J  :  MA 0.2769 | 2-D GPO 1.6666 | ratio-only 1.5763
+  Ratio-only vs MA: W = 1, p = 0.0039; MA better in 9/10 folds
+  Spread of K across folds: 2-D CV = 0.63, ratio-only CV = 0.63
+  Spread of R* across folds (2-D): 1.2 .. 7579.5 (ratio-only: R fixed to 1)
+  Reading guide: if J ratio ~ J 2-D, the ridge is not the cause; if fold-1 J stays large and K oracle
+  differs from K ratio, the short, quiet training window (train mean vs val mean) is the cause.
+
+======================================================================
+S35. Detector threshold sensitivity, centered and trailing window
+======================================================================
+     k  flag cen  events cen  flag trail  events trail
+   2.0    10,545       2,978      19,123         4,317
+   2.5     5,880       1,416      13,059         2,516
+   3.0     3,574         777       9,574         1,735
+   3.5     2,264         535       7,288         1,211
+   4.0     1,490         317       5,722           869
+
+======================================================================
+S36. ACF / PACF / spectrum claims
+======================================================================
+  ACF (preprocessed, ceiling forward-filled): lag1 = 0.9435, lag2 = 0.9052, lag12 = 0.7948
+  ACF on Winsorised (10,000 ppb) series     : lag1 = 0.9928
+  ACF on Days 1-3 only / holdout only        : 0.9980 / 0.9424
+  PACF lags 1-10: +0.943 +0.137 +0.125 +0.090 +0.036 +0.074 +0.047 +0.057 +0.083 +0.103   (95% bound +/-0.0038)
+  Share of spectral power at periods >=   60 s:  93.8%
+  Share of spectral power at periods >=  600 s:  81.2%
+  Share of spectral power at periods >= 3600 s:  54.5%
+
+======================================================================
+S37. Fig. 4 and Fig. 8
+======================================================================
+  saved Fig04 and Fig08
+
+======================================================================
+S38. Record-level facts (eCO2 ceiling readings, largest gap, Day-1 excursions)
+======================================================================
+  Samples with eCO2 > 20,000 ppm: 55  (max eCO2 = 57,330 ppm; min raw TVOC among them = 52,192 ppb)
+  Largest gap between consecutive samples: 3,423 s, from 2026-06-28 22:54:15 to 2026-06-28 23:51:18 (gap ends at this time)
+  Number of gaps > 5.5 s: 73
+  Excursion events by study day (full record, centered-window detector, 777 total):
+    Day  1:   36
+    Day  2:   16
+    Day  3:   48
+    Day  4:   56
+    Day  5:   36
+    Day  6:   52
+    Day  7:   61
+    Day  8:  114
+    Day  9:   84
+    Day 10:   41
+    Day 11:   51
+    Day 12:   73
+    Day 13:   15
+    Day 14:   39
+    Day 15:   46
+    Day 16:    9
+  Day-1 excursions: 36
+  Excursions with raw peak >= 4,000 ppb (full record): 79
+  Median raw TVOC and daily SD ranks by calendar date: see S28.
+
+======================================================================
+S39. Further numbers quoted in the paper
+======================================================================
+  TVOC (after ceiling fill): median = 192 ppb, 95th percentile = 1,301 ppb
+  Mean TVOC, clock hours 08:00-17:59 = 596.4 ppb; other hours = 277.5 ppb
+  Temperature mean, Days 1-7 / 8-16 = 25.97 / 23.90 C;  RH mean = 40.75 / 45.99 %
+  GPO evaluations: training 60 (15 random + 45 guided); per CV fold 35 (10 + 25)
+  GPO best objective at evaluation 24 of 60; within 1% of the optimum after 21 evaluations; best of the 15 random points = 0.2939 (2.8% above the optimum)
+  Spectral power above 0.05 Hz reduced by 99.9% (GPO filter vs raw, Fig. 7c)
+  Mean CV correlation with eCO2 (block-bootstrap 95% CI):
+    MA      : 0.52  [0.35, 0.70]
+    ES      : 0.48  [0.27, 0.68]
+    KF_heur : 0.52  [0.37, 0.70]
+    KF_ar1  : 0.50  [0.30, 0.69]
+    KF_adap : 0.30  [0.02, 0.56]
+    KF_gpo  : 0.47  [0.25, 0.69]
+  4 July: highest reading 59,547 ppb at 00:52; within +/-30 min 264 samples above 10,000 ppb (143 of them forward-filled ceiling readings); filtered peak 52,414 ppb (88%)
+  6 July: highest reading 51,948 ppb at 23:02; within +/-30 min 17 samples above 10,000 ppb (1 of them forward-filled ceiling readings); filtered peak 11,837 ppb (23%)
+======================================================================
+S40. Objective-setting sensitivity (Table S8) and tuned moving average
+======================================================================
+ reference_window_min       w_r=0.25       w_r=0.50       w_r=0.75
+                   15 0.0478 (102 s) 0.0460 (106 s) 0.0421 (116 s)
+                   30 0.0401 (122 s) 0.0387 (127 s) 0.0356 (138 s)
+                   60 0.0307 (161 s) 0.0295 (167 s) 0.0270 (183 s)
+Moving average tuned on Days 1-3 (grid 30-120): w = 120; held-out J = 0.15455 (roughness 0.00064, fidelity 0.30845)
+
+Wrote results_summary.json (52 top-level entries)
+
+======================================================================
+ANALYSIS COMPLETE
+======================================================================
+Outputs written to: outputs/
+Dataset   : 269,010 obs  |  15.57 days elapsed  |  5-second sampling
+Ceiling   : 60,000 ppb (firmware ceiling, forward-filled)
+GPO       : Q*=0.04764  R*=31.0117  Ratio=651.0  K*=0.0384
+Train/holdout: Days 1-3 / Days 4-16
+Candidate excursions (centered): 777  (70% during clock hours 08:00-17:59)
+Candidate excursions (trailing): 1,735
+Block bootstrap CI with Holm multiplicity correction applied.
+1-D refined search α* = 0.0387  vs GPO K_ss = 0.0384  (0.7% apart)
+Trailing σ = 25.62 ppb  vs centered σ = 23.88 ppb  (+7.3%)
+======================================================================

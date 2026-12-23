@@ -1,67 +1,27 @@
-# Data Directory
+# Data
 
-This directory holds the dataset used by the analysis pipeline.
-The dataset is **not committed** to this repository. Download it
-from Mendeley Data as described below.
+The data file is not stored in this repository. Download it from Mendeley Data:
 
----
+> Siddique, M.A. (2026). *Longitudinal Indoor Air Quality Dataset Collected Using a
+> Low-Cost Multi-Sensor IoT Monitoring Platform.* Mendeley Data, V2.
+> https://doi.org/10.17632/b5jvs7kykn.2 (CC BY 4.0)
 
-## Dataset Record
+1. Open https://doi.org/10.17632/b5jvs7kykn.2
+2. Open the `Research_Subsets` folder.
+3. Download `TVOC_Filtering_Subset.csv` and place it in this folder.
 
-**Title:** Longitudinal Indoor Air Quality Dataset Collected Using a
-Low-Cost Multi-Sensor IoT Monitoring Platform
+## Columns used
 
-**Author:** Siddique, Md Abubakar (2026)
-
-**Repository:** Mendeley Data, V2
-
-**DOI:** https://doi.org/10.17632/b5jvs7kykn.2
-
-**License:** CC BY 4.0
-
----
-
-## Download Instructions
-
-1. Go to https://doi.org/10.17632/b5jvs7kykn.2
-2. Open the **Research_Subsets** folder
-3. Download `TVOC_Filtering_Subset.csv`
-4. Place it in this `data/` directory
-5. Confirm `DATA_PATH` in `TVOC_Complete_Final.py` matches the filename
-
----
-
-## File Used by This Study
-
-**`Research_Subsets/TVOC_Filtering_Subset.csv`**
-
-| Column | Unit | Source sensor |
+| Column | Unit | Sensor |
 |---|---|---|
-| Timestamp | datetime (5-second intervals) | System clock |
+| Timestamp | date-time, 5-s interval | system clock |
+| TVOC (ppb) | ppb | Sensirion SGP30 |
+| eCO2 (ppm) | ppm | Sensirion SGP30 (auxiliary channel, not a reference) |
 | Temperature (C) | °C | Bosch BME688 |
 | Humidity (%) | % | Bosch BME688 |
-| Pressure (hPa) | hPa | Bosch BME688 |
-| Gas Resistance (Ohms) | Ohms | Bosch BME688 |
-| TVOC (ppb) | ppb | Sensirion SGP30 |
-| eCO2 (ppm) | ppm | Sensirion SGP30 |
 
-**Preprocessing notes:**
+## Preprocessing done by the analysis script
 
-- Row 2 (and a few subsequent rows) contains boot-sequence values
-  where Temperature is missing and TVOC = 0, eCO2 = 400. These are
-  removed in Cell 2 of the analysis script using `dropna(subset=['Temperature (C)'])`.
-- TVOC values of 60,000 ppb are SGP30 firmware saturation artifacts
-  and are forward-filled in preprocessing.
-- Gas Resistance values of 1.024×10⁸ Ω (102,400,000 Ω) recorded on Days 1–2 (34,004 samples, 100% of those days) represent the BME688 hardware register saturation ceiling, not a valid gas measurement.
-
----
-
-## Citation
-
-When using this dataset, cite:
-
-```text
-Siddique, Md Abubakar (2026). Longitudinal Indoor Air Quality Dataset
-Collected Using a Low-Cost Multi-Sensor IoT Monitoring Platform.
-Mendeley Data, V2. https://doi.org/10.17632/b5jvs7kykn.2
-```
+- Three boot rows with missing temperature are removed (269,010 rows remain).
+- 184 TVOC readings at the 60,000 ppb firmware ceiling are forward-filled; all other
+  readings, including those above 10,000 ppb, are kept.
